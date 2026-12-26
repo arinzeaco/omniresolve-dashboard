@@ -21,3 +21,4 @@ npm run dev
 Open http://localhost:5173. The API base URL is `VITE_API_BASE_URL` in `.env` (see `.env.example`).
 
 Refund approvals read the amount from the billing summary (`for amount 12.50`), then from the first number in the ticket text. Leave the override blank to send `"amount": null`.
+# omniresolve-dashboard
