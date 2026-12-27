@@ -142,6 +142,21 @@ export function rejectRefund(ticketId) {
   });
 }
 
+export function submitPasswordAnswers(ticketId, answers, apiKey) {
+  return api(`/tickets/${ticketId}/verify`, {
+    method: "POST",
+    auth: !apiKey,
+    body: apiKey ? { answers, api_key: apiKey } : { answers },
+  });
+}
+
+export function decidePasswordReset(ticketId, approved, identityVerified) {
+  return api(`/tickets/${ticketId}/approve-password-reset`, {
+    method: "POST",
+    body: { approved, identity_verified: identityVerified },
+  });
+}
+
 async function fetchPages(path) {
   const pageSize = 100;
   const rows = [];
@@ -215,6 +230,10 @@ export function markRepeat(ticketId) {
   return api(`/tickets/${ticketId}/mark-repeat`, { method: "POST" });
 }
 
+export function markHelpful(ticketId) {
+  return api(`/tickets/${ticketId}/mark-helpful`, { method: "POST" });
+}
+
 export function replyWithEmail(ticketId, email, apiKey) {
   return api(`/tickets/${ticketId}/email`, {
     method: "POST",
@@ -233,8 +252,16 @@ export function fetchTeam() {
   return api("/companies/users");
 }
 
-export function inviteStaff(email, password) {
-  return api("/companies/users", { method: "POST", body: { email, password } });
+export function inviteStaff(email) {
+  return api("/companies/users/invite", { method: "POST", body: { email } });
+}
+
+export function promoteStaff(userId) {
+  return api(`/companies/users/${userId}/promote-admin`, { method: "POST" });
+}
+
+export function resendStaffInvite(userId) {
+  return api(`/companies/users/${userId}/resend-invite`, { method: "POST" });
 }
 
 export function updateStaff(userId, body) {

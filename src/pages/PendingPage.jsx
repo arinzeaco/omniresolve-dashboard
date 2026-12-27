@@ -1,7 +1,8 @@
 import { useEffect } from "react";
+import PasswordApproval from "../components/PasswordApproval.jsx";
 import TicketCard from "../components/TicketCard.jsx";
 import { useTickets } from "../tickets-data.jsx";
-import { ticketsForView } from "../tickets.js";
+import { interruptKind, ticketsForView } from "../tickets.js";
 
 export default function PendingPage() {
   const { visible, loading, error, reload } = useTickets();
@@ -15,8 +16,11 @@ export default function PendingPage() {
     <section>
       <div className="section-head">
         <div>
-          <h1>Refund approvals</h1>
-          <p className="lede">Billing tickets the graph paused until someone at your company approves the amount.</p>
+          <h1>Approvals</h1>
+          <p className="lede">
+            Refunds wait on an amount. Password resets wait until a staff member confirms the
+            customer's identity. A password approval lasts 15 minutes.
+          </p>
         </div>
         <button type="button" className="ghost" onClick={() => reload().catch(() => {})}>
           Refresh
@@ -35,9 +39,13 @@ export default function PendingPage() {
         </section>
       ) : null}
       <div className="approval-grid">
-        {tickets.map((ticket) => (
-          <TicketCard key={ticket.id} ticket={ticket} onDone={reload} />
-        ))}
+        {tickets.map((ticket) =>
+          interruptKind(ticket) === "password" ? (
+            <PasswordApproval key={ticket.id} ticket={ticket} onDone={reload} />
+          ) : (
+            <TicketCard key={ticket.id} ticket={ticket} onDone={reload} />
+          ),
+        )}
       </div>
     </section>
   );

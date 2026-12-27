@@ -78,6 +78,17 @@ test("available, error-check, and held tickets are different queues", () => {
   assert.equal(needsErrorCheck(running), false);
   assert.equal(interruptKind(needsEmail), "email");
   assert.equal(interruptKind(refund), "refund");
+  assert.equal(
+    interruptKind({
+      status: "pending_approval",
+      summary: "Password reset is waiting for staff approval until 2026-12-26T12:15:00Z.",
+    }),
+    "password",
+  );
+  assert.equal(
+    interruptKind({ status: "processing", email: "a@b.co", action: "verify identity" }),
+    "verify",
+  );
   assert.deepEqual(
     ticketsForView(rows, "available").map((ticket) => ticket.id),
     [1, 2],

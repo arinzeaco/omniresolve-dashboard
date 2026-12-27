@@ -96,9 +96,39 @@ export function formatWhen(ticket) {
   });
 }
 
-// Refund pause, or the email ask, which stays in processing with no address.
+export function isPasswordApproval(ticket) {
+  return (
+    isPendingApproval(ticket?.status) &&
+    String(ticket?.summary || "").includes("Password reset is waiting for staff approval")
+  );
+}
+
+export function isPasswordVerification(ticket) {
+  return (
+    normalizeStatus(ticket?.status) === "processing" &&
+    String(ticket?.action || "").trim().toLowerCase() === "verify identity"
+  );
+}
+
+export function passwordResetExpiry(ticket) {
+  const match = String(ticket?.summary || "").match(
+    /until (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)/,
+  );
+  if (!match) return null;
+  const date = new Date(match[1]);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function passwordResetExpired(ticket, now = new Date()) {
+  const expiry = passwordResetExpiry(ticket);
+  return expiry != null && now.getTime() > expiry.getTime();
+}
+
+// Refund pause, password-reset pause, identity questions, or the email ask.
 export function interruptKind(ticket) {
+  if (isPasswordApproval(ticket)) return "password";
   if (isPendingApproval(ticket?.status)) return "refund";
+  if (isPasswordVerification(ticket)) return "verify";
   if (normalizeStatus(ticket?.status) === "processing" && !String(ticket?.email || "").trim()) {
     return "email";
   }

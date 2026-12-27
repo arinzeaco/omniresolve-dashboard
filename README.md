@@ -3,7 +3,7 @@
 A separate React app for the local OmniResolve API. The signed-in workspace is a full-width agent dashboard: a sidebar of views, a search field, and the ticket list beside the ticket you have open.
 
 - Create an account at `/register`. A normal user calls `POST /auth/register`. A company calls `POST /companies/register`, and that email becomes the company admin.
-- Everyone signs in at `/login`. Staff do not register here; a company admin invites them from Team.
+- Everyone signs in at `/login`. Staff do not register here. A company admin invites them by email from Team. The invited person sets a password from that link, and an admin can promote them.
 - Views: Available, Needs update (open tickets, to check whether the error changed), Held a month (email and refund pauses, kept 30 days), All tickets, and Resolved. Company accounts also get Refund approvals.
 - New ticket runs the graph. A company can edit the stored text, mark a repeat, send a missing email, approve a refund, and delete a ticket.
 - A normal user and a company admin upload PDFs and create a site key (`POST /widget/chat`). A company also has a ticket widget (`POST /chat`) under Ticket widget.

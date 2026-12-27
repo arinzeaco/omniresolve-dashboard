@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchTeam, inviteStaff, updateStaff } from "../api.js";
+import { isCompanyAdmin } from "../account.js";
+import { fetchTeam, inviteStaff, promoteStaff, resendStaffInvite, updateStaff } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import { isPendingInvite, teamErrorMessage, teamStatusLabel } from "../team.js";
 
 export default function TeamPage() {
   const { user } = useAuth();
+  const admin = isCompanyAdmin(user);
   const [people, setPeople] = useState([]);
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [promoteTarget, setPromoteTarget] = useState(null);
 
   const load = useCallback(async () => {
     const rows = await fetchTeam();
@@ -25,7 +29,7 @@ export default function TeamPage() {
     let cancelled = false;
     load()
       .catch((err) => {
-        if (!cancelled) setError(err.message || "Could not load the team.");
+        if (!cancelled) setError(teamErrorMessage(err, "Could not load the team."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -37,15 +41,49 @@ export default function TeamPage() {
 
   async function onInvite(event) {
     event.preventDefault();
+    const sentTo = email.trim();
     setBusy(true);
     setError("");
+    setNotice("");
     try {
-      await inviteStaff(email.trim(), password);
+      await inviteStaff(sentTo);
       setEmail("");
-      setPassword("");
+      setNotice(`An invite email has been sent to ${sentTo}.`);
       await load();
     } catch (err) {
-      setError(err.message || "Could not invite that person.");
+      setError(teamErrorMessage(err, "Could not invite that person."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmPromote() {
+    const person = promoteTarget;
+    if (!person) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await promoteStaff(person.id);
+      setPromoteTarget(null);
+      await load();
+    } catch (err) {
+      setError(teamErrorMessage(err, "Could not promote that person."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resend(person) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await resendStaffInvite(person.id);
+      setNotice(`An invite email has been sent to ${person.email}.`);
+      await load();
+    } catch (err) {
+      setError(teamErrorMessage(err, "Could not resend that invite."));
     } finally {
       setBusy(false);
     }
@@ -54,11 +92,12 @@ export default function TeamPage() {
   async function toggle(person) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await updateStaff(person.id, { is_active: !person.is_active });
       await load();
     } catch (err) {
-      setError(err.message || "Could not update that person.");
+      setError(teamErrorMessage(err, "Could not update that person."));
     } finally {
       setBusy(false);
     }
@@ -67,49 +106,46 @@ export default function TeamPage() {
   return (
     <section>
       <h1>Team</h1>
-      <p className="lede">Invite staff into this company. Staff can work tickets. They cannot invite people.</p>
+      <p className="lede">
+        Invite staff by email. They set their own password from the link. Staff can work tickets. They cannot
+        invite people or promote anyone.
+      </p>
       {error ? (
         <p className="error banner" role="alert">
           {error}
         </p>
       ) : null}
-      <form className="card panel invite" onSubmit={onInvite}>
-        <h2>Invite</h2>
-        <div className="invite-fields">
-          <div>
-            <label htmlFor="invite-email">Email</label>
-            <input
-              id="invite-email"
-              type="email"
-              required
-              value={email}
-              disabled={busy}
-              onChange={(event) => setEmail(event.target.value)}
-            />
+      {notice ? (
+        <p className="banner ok" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {admin ? (
+        <form className="card panel invite" onSubmit={onInvite}>
+          <h2>Invite staff</h2>
+          <div className="invite-fields">
+            <div>
+              <label htmlFor="invite-email">Email</label>
+              <input
+                id="invite-email"
+                type="email"
+                required
+                value={email}
+                disabled={busy}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
+            <button type="submit" className="approve" disabled={busy}>
+              {busy ? "Sending…" : "Send invite"}
+            </button>
           </div>
-          <div>
-            <label htmlFor="invite-password">Temporary password</label>
-            <input
-              id="invite-password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              value={password}
-              disabled={busy}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-          <button type="submit" className="approve" disabled={busy}>
-            {busy ? "Saving…" : "Invite"}
-          </button>
-        </div>
-      </form>
+        </form>
+      ) : null}
       {loading ? <p className="muted">Loading team…</p> : null}
       {!loading && people.length === 0 ? (
         <section className="card empty">
           <h2>No one else yet</h2>
-          <p className="muted">Invited staff sign in on the same page you do.</p>
+          <p className="muted">Invited staff get an email to set a password, then sign in on the same page you do.</p>
         </section>
       ) : null}
       {people.length > 0 ? (
@@ -128,20 +164,68 @@ export default function TeamPage() {
                 <tr key={person.id}>
                   <td>{person.email}</td>
                   <td>{person.role}</td>
-                  <td>{person.is_active ? "Active" : "Inactive"}</td>
+                  <td>{teamStatusLabel(person)}</td>
                   <td>
                     {person.id === user?.id ? (
                       <span className="muted">You</span>
                     ) : (
-                      <button type="button" className="ghost" disabled={busy} onClick={() => toggle(person)}>
-                        {person.is_active ? "Deactivate" : "Activate"}
-                      </button>
+                      <div className="row-actions">
+                        {admin && person.role === "staff" ? (
+                          <button
+                            type="button"
+                            className="ghost"
+                            disabled={busy}
+                            onClick={() => setPromoteTarget(person)}
+                          >
+                            Promote to Admin
+                          </button>
+                        ) : null}
+                        {admin && isPendingInvite(person) ? (
+                          <button type="button" className="ghost" disabled={busy} onClick={() => resend(person)}>
+                            Resend invite
+                          </button>
+                        ) : (
+                          <button type="button" className="ghost" disabled={busy} onClick={() => toggle(person)}>
+                            {person.is_active ? "Deactivate" : "Activate"}
+                          </button>
+                        )}
+                      </div>
                     )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      ) : null}
+      {promoteTarget ? (
+        <div className="modal-back" onMouseDown={() => !busy && setPromoteTarget(null)}>
+          <div
+            className="card modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="promote-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <h2 id="promote-title">Promote to Admin</h2>
+            <p>
+              {promoteTarget.email} will be able to invite staff and promote other people. This cannot be undone
+              from this page.
+            </p>
+            {error ? (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="row-actions">
+              <button type="button" className="ghost" disabled={busy} onClick={() => setPromoteTarget(null)}>
+                Cancel
+              </button>
+              <button type="button" className="approve" disabled={busy} onClick={confirmPromote}>
+                {busy ? "Promoting…" : "Promote to Admin"}
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
     </section>

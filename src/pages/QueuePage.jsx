@@ -114,7 +114,13 @@ export default function QueuePage({ view }) {
                         <span className={statusClass(ticket.status)}>{statusLabel(ticket.status)}</span>
                         {hold ? (
                           <span className="hint block">
-                            {hold === "refund" ? "Refund hold" : "Needs email"}
+                            {hold === "refund"
+                              ? "Refund hold"
+                              : hold === "password"
+                                ? "Password reset"
+                                : hold === "verify"
+                                  ? "Identity check"
+                                  : "Needs email"}
                           </span>
                         ) : null}
                       </td>

@@ -431,6 +431,11 @@ button:disabled {
   border-radius: 8px;
 }
 
+.banner.ok {
+  color: #1f4b3a;
+  background: #e5f3ec;
+}
+
 .list,
 .approval-grid,
 .doc-grid,
@@ -702,9 +707,16 @@ dd {
 
 .invite-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: end;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 .modal-back {
